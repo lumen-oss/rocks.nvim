@@ -4,9 +4,7 @@ function platform.detect_library_extension()
     local uname = vim.uv.os_uname()
     local sysname = uname.sysname:lower()
 
-    if sysname == "linux" then
-        return ".so"
-    elseif sysname == "darwin" then
+    if sysname == "linux" or sysname == "darwin" then
         return ".so"
     elseif sysname:match("windows") then
         return ".dll"

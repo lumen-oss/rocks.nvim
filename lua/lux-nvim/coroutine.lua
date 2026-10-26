@@ -16,7 +16,6 @@ function coro.execute(func)
         if not ok then
             local res = tostring(result)
             log:fatal(res)
-            error(res)
         end
         if coroutine.status(co) ~= "dead" then
             vim.schedule(step)

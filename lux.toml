@@ -12,8 +12,9 @@ license = "GPL-3.0"
 "mega.cmdparse" = "1.2.1"
 "fidget.nvim" = "1.6.0"
 fallo = "2.2.0"
-lux-lsp = "0.43.1"
-lux-lua = "0.43.1"
+lux-lsp = "~> 0"
+lux-lua = "~> 0"
+"rtp.nvim" = "~> 1"
 
 [build_dependencies]
 "mega.vimdoc" = "1.2.0-1"

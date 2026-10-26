@@ -24,7 +24,7 @@ function check.validate(cfg)
     validate(errs, "lux_nvim.lazy", cfg.lazy, "boolean")
     validate(errs, "lux_nvim.dynamic_rtp", cfg.dynamic_rtp, "boolean")
     validate(errs, "lux_nvim.generate_help_pages", cfg.generate_help_pages, "boolean")
-    local ok = #errs > 0
+    local ok = #errs == 0
     ---@type string | never
     local error_message
     if not ok then

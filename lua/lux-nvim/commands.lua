@@ -1,11 +1,26 @@
 local cmd = require("mega.cmdparse")
 local config = require("lux-nvim.config.lux-config")
 local coro = require("lux-nvim.coroutine")
+local log = require("lux-nvim.log")
 local lux = require("lux-nvim.lux-lua-shim")
 local paths = require("lux-nvim.paths")
 local workspace = require("lux-nvim.workspace")
 
 local commands = {}
+
+---@param packages string[]
+---@param ws Workspace
+---@param cfg Config
+local function load_packages(packages, ws, cfg)
+    ---@type LuxConfig
+    local settings = require("lux-nvim.config").get()
+
+    if settings.dynamic_rtp == false then
+        return
+    end
+
+    paths.load_packages(packages, ws, cfg)
+end
 
 ---@param subparser mega.cmdparse.Subparsers
 ---@param parser_data mega.cmdparse.ParameterParserInputOptions
@@ -23,14 +38,16 @@ local function set_up_sync_command(subparser)
         name = "sync",
         help = "Syncs the `lux.toml` state with the filesystem"
     })
-    parser:set_execute(function(_data)
+    parser:set_execute(function(_)
         local ws = workspace.get():unwrap()
         local cfg = config.default()
         coro.execute(function()
             local report = lux.operations.sync(ws, cfg)
+            local added = report and report.added or {}
+            local removed = report and report.removed or {}
 
-            -- paths.add_to_package_path(report.added, ws, cfg)
-            -- TODO(vhyrro): use rtp.nvim to add to the runtimepath as well
+            load_packages(added, ws, cfg)
+            log:info(("synced (%d added, %d removed)"):format(#added, #removed))
         end)
     end)
 end
@@ -54,6 +71,26 @@ local function set_up_edit_command(subparser)
     parser:set_execute(require("lux-nvim.operations").edit)
 end
 
+---@param data unknown
+---@param pinned boolean
+local function set_pinned(data, pinned)
+    local ws = workspace.get():unwrap()
+    local cfg = config.default()
+    local packages = data.namespace.packages
+
+    coro.execute(function()
+        local project = ws:single_member_or_select()
+        project:set_pinned_state({ regular = packages }, pinned)
+
+        local report = lux.operations.sync(ws, cfg)
+        load_packages(report and report.added or {}, ws, cfg)
+
+        log:info(
+            ("%s %d package(s)"):format(pinned and "pinned" or "unpinned", #packages)
+        )
+    end)
+end
+
 --- Creates the `:Lux` command
 function commands.create_commands()
     local parser = cmd.ParameterParser.new({
@@ -75,9 +112,9 @@ function commands.create_commands()
         local cfg = config.default()
 
         coro.execute(function()
-            lux.operations.update(ws, data.namespace.packages, cfg)
-
-            -- TODO(vhyrro): display total plugins updated (in fidget.nvim?) after completion
+            local updated = lux.operations.update(ws, data.namespace.packages, cfg)
+            load_packages(updated, ws, cfg)
+            log:info(("updated %d package(s)"):format(#(updated or {})))
         end)
     end)
 
@@ -95,7 +132,8 @@ function commands.create_commands()
 
         coro.execute(function()
             local added = lux.operations.add(ws, { regular = data.namespace.packages }, cfg)
-            -- paths.add_to_package_path(added, ws, cfg)
+            load_packages(added, ws, cfg)
+            log:info(("installed %d package(s)"):format(#(added or {})))
         end)
     end)
 
@@ -111,7 +149,10 @@ function commands.create_commands()
         local cfg = config.default()
 
         coro.execute(function()
-            lux.operations.remove(ws, { regular = data.namespace.packages }, cfg)
+            local removed = lux.operations.remove(ws, { regular = data.namespace.packages }, cfg)
+            local report = lux.operations.sync(ws, cfg)
+            load_packages(report and report.added or {}, ws, cfg)
+            log:info(("removed %d package(s)"):format(#(removed or {})))
         end)
     end)
 
@@ -122,7 +163,9 @@ function commands.create_commands()
         name = "packages",
         help = "Packages to pin (`package_name`)",
         nargs = "+",
-    }, function() end)
+    }, function(data)
+        set_pinned(data, true)
+    end)
 
     set_up_package_command(subparser, {
         name = "unpin",
@@ -131,7 +174,9 @@ function commands.create_commands()
         name = "packages",
         help = "Packages to unpin (`package_name`)",
         nargs = "+",
-    }, function() end)
+    }, function(data)
+        set_pinned(data, false)
+    end)
 
     set_up_edit_command(subparser)
     set_up_sync_command(subparser)
