@@ -25,7 +25,7 @@ local config = {}
 ---@field config_path? string
 ---
 --- Luarocks binary path. Defaults to the bundled installation if executable.
----@field luarocks_binary? string
+---@field luarocks_binary? string|string[]
 ---
 --- Whether to query luarocks.org lazily (Default: `false`).
 --- Setting this to `true` may improve startup time,
