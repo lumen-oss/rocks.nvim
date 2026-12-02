@@ -56,7 +56,20 @@ function check.validate(cfg)
     if not ok then
         return false, err
     end
-    ok, err = validate("luarocks_binary", cfg.luarocks_binary, "string")
+    ok, err = validate("luarocks_binary", cfg.luarocks_binary, function(value)
+        if type(value) == "string" then
+            return true
+        end
+        if type(value) ~= "table" or #value == 0 then
+            return false, "expected a string or non-empty string array"
+        end
+        for index, item in ipairs(value) do
+            if type(item) ~= "string" then
+                return false, ("item %d: expected string, got %s"):format(index, type(item))
+            end
+        end
+        return true
+    end)
     if not ok then
         return false, err
     end
@@ -72,8 +85,9 @@ function check.validate(cfg)
     if not ok then
         return false, err
     end
-    if vim.fn.executable(cfg.luarocks_binary) ~= 1 then
-        return false, ("Cannot execute %s"):format(cfg.luarocks_binary)
+    local luarocks_binary = type(cfg.luarocks_binary) == "string" and { cfg.luarocks_binary } or cfg.luarocks_binary
+    if #luarocks_binary == 0 or vim.fn.executable(luarocks_binary[1]) ~= 1 then
+        return false, ("Cannot execute %s"):format(luarocks_binary[1] or "<empty command>")
     end
     return true
 end
@@ -96,7 +110,7 @@ function check.get_unrecognized_keys(tbl, default_tbl)
         if unrecognized_keys[k] then
             ret[k] = k
         end
-        if type(default_tbl[k]) == "table" and tbl[k] then
+        if type(default_tbl[k]) == "table" and not vim.islist(default_tbl[k]) and tbl[k] then
             for _, subk in pairs(check.get_unrecognized_keys(tbl[k], default_tbl[k])) do
                 local key = k .. "." .. subk
                 ret[key] = key

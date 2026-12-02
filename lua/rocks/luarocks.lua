@@ -22,6 +22,12 @@ local config = require("rocks.config.internal")
 local log = require("rocks.log")
 local nio = require("nio")
 
+---@param command string[]
+---@return string
+local function format_command(command)
+    return table.concat(command, " ")
+end
+
 ---@class rocks.LuarocksCliOpts: vim.SystemOpts
 ---@field servers? server_url[] | only_server_url
 ---@field synchronized? boolean Whether to wait for and acquire a lock (recommended for file system IO, default: `true`)
@@ -78,12 +84,12 @@ luarocks.cli = nio.create(function(args, on_exit, opts)
         LUA_PATH = ('"%s"'):format(package.path),
         LUA_CPATH = ('"%s"'):format(package.cpath),
     })
-    local luarocks_cmd = {
-        config.luarocks_binary,
+    local luarocks_cmd = vim.deepcopy(config.luarocks_binary)
+    luarocks_cmd = vim.list_extend(luarocks_cmd, {
         "--force-lock",
         "--lua-version=" .. constants.LUA_VERSION,
         "--tree=" .. config.rocks_path,
-    }
+    })
     luarocks_cmd = vim.list_extend(luarocks_cmd, mk_server_args(opts.servers))
     luarocks_cmd = vim.list_extend(luarocks_cmd, args)
     log.info(luarocks_cmd)
@@ -96,7 +102,7 @@ luarocks.cli = nio.create(function(args, on_exit, opts)
         local sc = {
             code = 1,
             signal = 0,
-            stderr = ("Failed to invoke luarocks at %s: %s"):format(config.luarocks_binary, err),
+            stderr = ("Failed to invoke luarocks at %s: %s"):format(format_command(config.luarocks_binary), err),
         }
         on_exit_wrapped(sc)
     end
