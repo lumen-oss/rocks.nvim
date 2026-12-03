@@ -26,6 +26,7 @@ local config = require("rocks.config.internal")
 
 local rtp_link_dir = vim.fs.joinpath(config.rocks_path, "rocks_rtp")
 vim.opt.runtimepath:append(rtp_link_dir)
+local rtp_lua_dir = vim.fs.joinpath(rtp_link_dir, "lua")
 
 local data_dir = vim.fn.stdpath("data")
 ---@cast data_dir string
@@ -34,8 +35,9 @@ local site_link_dir = vim.fs.joinpath(data_dir, "site", "pack", "luarocks", "opt
 ---@param symlink_location string
 ---@param symlink_dir_name string
 ---@param dest_dir_path string
+---@param junction? boolean
 ---@return boolean
-local function create_symlink_sync(symlink_location, symlink_dir_name, dest_dir_path)
+local function create_symlink_sync(symlink_location, symlink_dir_name, dest_dir_path, junction)
     local symlink_dir_path = vim.fs.joinpath(symlink_location, symlink_dir_name)
     local stat = vim.uv.fs_stat(symlink_dir_path)
     if stat then
@@ -43,7 +45,7 @@ local function create_symlink_sync(symlink_location, symlink_dir_name, dest_dir_
         return true
     else
         log.debug(("Creating symlink directory: %s"):format(symlink_dir_name))
-        local success, err = vim.uv.fs_symlink(dest_dir_path, symlink_dir_path, { junction = true })
+        local success, err = vim.uv.fs_symlink(dest_dir_path, symlink_dir_path, { junction = junction ~= false })
         if not success then
             log.error(("Error creating symlink directory: %s (%s)"):format(symlink_dir_name, err or "unknown error"))
         end
@@ -78,15 +80,34 @@ local function validate_symlink_dir(symlink_dir)
     end
 end
 
---- Neovim doesn't support `:checkhealth` for luarocks plugins.
---- To work around this, we create a symlink in the `rocks_path` that
---- we add to the runtimepath, so that Neovim can find health files.
+---Create links for luarocks health modules in the runtimepath.
 local function init_checkhealth_symlink()
     local rocks_lua_dir = vim.fs.joinpath(config.rocks_path, "share", "lua", "5.1")
     local _, stat = nio.uv.fs_stat(rocks_lua_dir)
-    if stat then
-        create_symlink_sync(rtp_link_dir, "lua", rocks_lua_dir)
+    if not stat then
+        return
     end
+
+    local function link_health_modules(source_dir, relative_dir)
+        local _, source_handle = nio.uv.fs_scandir(source_dir)
+        while source_handle do
+            local name, ty = vim.uv.fs_scandir_next(source_handle)
+            if not name then
+                return
+            end
+            local source_path = vim.fs.joinpath(source_dir, name)
+            if ty == "directory" then
+                link_health_modules(source_path, vim.fs.joinpath(relative_dir, name))
+            elseif name == "health.lua" then
+                local destination_dir = vim.fs.joinpath(rtp_lua_dir, relative_dir)
+                if fs.mkdir_p(destination_dir) then
+                    create_symlink_sync(destination_dir, name, source_path, false)
+                end
+            end
+        end
+    end
+
+    link_health_modules(rocks_lua_dir, "")
 end
 
 --- Check if the site symlinks are valid,
@@ -187,6 +208,13 @@ end
 local function ensure_rtp_links()
     local ok = fs.mkdir_p(rtp_link_dir)
     if not ok then
+        return
+    end
+    local lua_stat = vim.uv.fs_lstat(rtp_lua_dir)
+    if lua_stat and lua_stat.type == "link" then
+        vim.uv.fs_unlink(rtp_lua_dir)
+    end
+    if not fs.mkdir_p(rtp_lua_dir) then
         return
     end
     init_checkhealth_symlink()
