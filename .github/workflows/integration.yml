@@ -13,7 +13,7 @@ jobs:
         os:
           - host: ubuntu-24.04
           - host: windows-2022
-          - host: macos-14 # aarch64
+          - host: macos-15 # aarch64
     steps:
       - uses: actions/checkout@v4
       - name: Install C/C++ Compiler
