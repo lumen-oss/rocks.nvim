@@ -2,6 +2,7 @@ local tempdir = vim.fn.tempname()
 vim.g.rocks_nvim = {
     rocks_path = tempdir,
     config_path = vim.fs.joinpath(tempdir, "rocks.toml"),
+    luarocks_binary = { "luarocks" },
 }
 
 describe("config", function()
