@@ -34,7 +34,7 @@ local warn = h.warn
 
 ---@class (exact) ExternalDependency
 ---@field name string Name of the dependency
----@field get_binaries fun():string[]Function that returns the binaries to check for
+---@field get_binaries fun(): string[][] Function that returns the commands to check for
 ---@field version_flag? string
 ---@field parse_version? fun(stdout:string):string
 ---@field optional fun():boolean Function that returns whether the dependency is optional
@@ -47,7 +47,7 @@ local external_dependencies = {
     {
         name = "luarocks",
         get_binaries = function()
-            return { require("rocks.config.internal").luarocks_binary }
+            return { vim.deepcopy(require("rocks.config.internal").luarocks_binary) }
         end,
         optional = function()
             return true
@@ -58,7 +58,7 @@ local external_dependencies = {
     {
         name = "lua",
         get_binaries = function()
-            return { "lua" }
+            return { { "lua" } }
         end,
         version_flag = "-v",
         parse_version = function(stdout)
@@ -77,16 +77,18 @@ local external_dependencies = {
 ---@return string|nil version
 local check_installed = function(dep)
     local binaries = dep.get_binaries()
-    for _, binary in ipairs(binaries) do
-        if vim.fn.executable(binary) == 1 then
+    for _, command in ipairs(binaries) do
+        if vim.fn.executable(command[1]) == 1 then
             local success, found, version = xpcall(function()
-                local systemObj = vim.system({ binary, dep.version_flag or "--version" }):wait()
-                local version = binary == "lua" -- (╯°□°)╯︵ ┻━┻
+                local command_with_version = vim.deepcopy(command)
+                table.insert(command_with_version, dep.version_flag or "--version")
+                local systemObj = vim.system(command_with_version):wait()
+                local version = command[1] == "lua" -- (╯°□°)╯︵ ┻━┻
                         and systemObj.stderr
                     or systemObj.stdout
                 return true, version
             end, function(err)
-                error(("%s: Failed to execute %s. %s"):format(dep.name, binary, err))
+                error(("%s: Failed to execute %s. %s"):format(dep.name, table.concat(command, " "), err))
             end)
             if success and found then
                 ---@cast version string

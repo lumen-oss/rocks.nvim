@@ -27,31 +27,44 @@ local fs = require("rocks.fs")
 local default_rocks_path = vim.fs.joinpath(vim.fn.stdpath("data") --[[@as string]], "rocks")
 
 ---@param rocks_path string
----@return string
+---@return string[]
 local function get_default_luarocks_binary(rocks_path)
     if vim.uv.os_uname().sysname:lower():find("windows") then
-        return vim.fn.executable("luarocks.exe") == 1 and "luarocks.exe" or "luarocks"
+        return { vim.fn.executable("luarocks.exe") == 1 and "luarocks.exe" or "luarocks" }
     end
     -- NOTE: On Windows, the binary installed with the luarocks rock is luarocks.bat,
     -- but that doesn't seem to work with vim.system.
     local luarocks_glob =
         vim.fs.joinpath(rocks_path, "lib", "luarocks", "rocks-5.1", "luarocks", "*", "bin", "luarocks")
     local default_luarocks_path = vim.fn.glob(luarocks_glob)
-    return vim.fn.executable(default_luarocks_path) == 1 and default_luarocks_path or "luarocks"
+    if vim.fn.executable(default_luarocks_path) == 1 then
+        return { default_luarocks_path }
+    end
+    return { "luarocks" }
 end
 
 local default_luarocks_binary = get_default_luarocks_binary(default_rocks_path)
 
 local notified_recursive_imports = {}
 
+---@param luarocks_binary string|string[]
+---@return string[]
+local function normalize_luarocks_binary(luarocks_binary)
+    if type(luarocks_binary) == "string" then
+        return { luarocks_binary }
+    end
+    return luarocks_binary
+end
+
 --- rocks.nvim default configuration
 ---@class RocksConfig
+---@field luarocks_binary string[]
 local default_config = {
     ---@type string Local path in your filesystem to install rocks
     rocks_path = default_rocks_path,
     ---@type string Rocks declaration file path
     config_path = vim.fs.joinpath(vim.fn.stdpath("config") --[[@as string]], "rocks.toml"),
-    ---@type string Luarocks binary path
+    ---@type string[] Luarocks binary path
     luarocks_binary = get_default_luarocks_binary(default_rocks_path),
     ---@type boolean Whether to query luarocks.org lazily
     lazy = false,
@@ -69,7 +82,7 @@ local default_config = {
     enable_luarocks_loader = true,
 
     -- Internal configs
-    ---@type string
+    ---@type string[]
     default_luarocks_binary = default_luarocks_binary,
     ---@class RocksConfigDebugInfo
     debug_info = {
@@ -216,6 +229,8 @@ config = vim.tbl_deep_extend("force", {
     },
 }, default_config, opts)
 ---@cast config RocksConfig
+
+config.luarocks_binary = normalize_luarocks_binary(config.luarocks_binary)
 
 if not opts.luarocks_binary and opts.rocks_path and opts.rocks_path ~= default_rocks_path then
     -- luarocks_binary has not been overridden, but rocks_path has

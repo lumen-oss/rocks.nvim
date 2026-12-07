@@ -5,10 +5,13 @@ local config = require("rocks.config.internal")
 
 ---@return string | nil
 local function get_luarocks_lua_dir_from_luarocks()
+    ---@type string[]
+    local command = vim.deepcopy(config.luarocks_binary)
+    vim.list_extend(command, { "--lua-version=5.1", "which", "luarocks.loader" })
     ---@type boolean, vim.SystemObj
-    local ok, so = pcall(vim.system, { config.luarocks_binary, "--lua-version=5.1", "which", "luarocks.loader" }, nil)
+    local ok, so = pcall(vim.system, command, nil)
     if not ok then
-        log.error(("Could not invoke luarocks at %s"):format(config.luarocks_binary))
+        log.error(("Could not invoke luarocks at %s"):format(table.concat(config.luarocks_binary, " ")))
         return
     end
     ---@type vim.SystemCompleted
@@ -21,7 +24,7 @@ end
 function loader.enable()
     local luarocks_config_path = config.luarocks_config_path()
     log.trace("Enabling luarocks loader")
-    local luarocks_lua_dir = config.luarocks_binary == config.default_luarocks_binary
+    local luarocks_lua_dir = vim.deep_equal(config.luarocks_binary, config.default_luarocks_binary)
             and vim.fs.joinpath(config.rocks_path, "share", "lua")
         or get_luarocks_lua_dir_from_luarocks()
     if luarocks_lua_dir then
