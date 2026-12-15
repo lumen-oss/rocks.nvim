@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.50.0](https://github.com/lumen-oss/rocks.nvim/compare/v2.49.1...v2.50.0) (2026-12-07)
+
+
+### Features
+
+* **config:** luarocks_binary can be string[] ([#725](https://github.com/lumen-oss/rocks.nvim/issues/725)) ([574edf3](https://github.com/lumen-oss/rocks.nvim/commit/574edf33d3b5069894c4cd5138040c128cba6dda))
+
 ## [2.49.1](https://github.com/lumen-oss/rocks.nvim/compare/v2.49.0...v2.49.1) (2026-10-15)
 
 
