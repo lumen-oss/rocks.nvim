@@ -6,7 +6,7 @@ function platform.detect_library_extension()
 
     if sysname == "linux" or sysname == "darwin" then
         return ".so"
-    elseif sysname:match("windows") then
+    elseif sysname:match("windows") or sysname:match("mingw") or sysname:match("msys") or sysname:match("cygwin") then
         return ".dll"
     end
 
