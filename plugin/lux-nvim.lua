@@ -21,7 +21,7 @@ local log = require("lux-nvim.log")
 
 local min_version = "0.12.0"
 if vim.fn.has("nvim-" .. min_version) ~= 1 then
-    vim.notify_once(("lux.nvim requires Neovim >= %s"):format(min_version), vim.log.levels.ERROR)
+    log:error(("lux.nvim requires Neovim >= %s"):format(min_version))
     return
 end
 
@@ -45,9 +45,6 @@ labels = [ "neovim" ]
 
 [run]
 command = "nvim"
-
-[build]
-type = "builtin"
     ]]
     )
 

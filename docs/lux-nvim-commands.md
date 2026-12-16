@@ -5,7 +5,7 @@
 ```
 
 Installs and adds a set of packages to your `lux.toml`.
-If you omit the version, the latest one will be installed.
+If you omit the version, the latest stable release will be installed.
 
 ## Removing Plugins
 
@@ -22,8 +22,9 @@ Removes packages from your `lux.toml`.
 :Lux update plugin-one plugin-two
 ```
 
-Updates all packages to their latest available versions if executed without
-arguments. You may also pass specific packages to update.
+Updates all packages to the latest stable versions allowed by the version
+constraints in your `lux.toml` if executed without arguments. You may also
+pass specific packages to update.
 
 ## Syncing Plugins
 

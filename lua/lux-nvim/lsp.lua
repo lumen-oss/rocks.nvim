@@ -1,22 +1,41 @@
 local lsp = {}
 
 local pathlib = require("pathlib") ---@as PathlibPath
+local log = require("lux-nvim.log")
 
 local port_path = pathlib.stdpath("run") / "lux-lsp-port"
 
-function lsp.configure_lsp()
-    local cfg = require("lux-nvim.config.lux-config").default()
-    local lsp_bin = vim.fn.stdpath("data") .. "/lux/jit/bin/lx-lsp"
+---@param cfg? Config
+---@param workspace? Workspace
+---@return string?
+local function detect_lsp(cfg, workspace)
+    if workspace then
+        local tree_ok, tree = pcall(workspace.tree, workspace, cfg)
 
-    local ws = require("lux-nvim.workspace").get_unchecked()
-    if ws then
-        local tree_ok, tree = pcall(ws.tree, ws, cfg)
         if tree_ok and tree then
             local candidate = tree:bin() .. "/lx-lsp"
+
             if vim.fn.executable(candidate) == 1 then
-                lsp_bin = candidate
+                return candidate
             end
         end
+    end
+
+    local candidate = vim.fn.exepath("lx-lsp")
+
+    if candidate ~= "" then
+        return candidate
+    end
+end
+
+function lsp.configure_lsp()
+    local cfg = require("lux-nvim.config.lux-config").default()
+    local ws = require("lux-nvim.workspace").get_unchecked()
+    local lsp_bin = detect_lsp(cfg, ws)
+
+    if not lsp_bin then
+        log:warning("lx-lsp not found; LSP support is disabled")
+        return
     end
 
     vim.lsp.config("lx-lsp", {

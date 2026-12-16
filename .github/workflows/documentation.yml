@@ -1,42 +1,35 @@
 name: documentation
-
 on:
+  pull_request:
   push:
     branches: [main]
     paths:
       - docs/**
       - lua/**
       - scripts/**
-
+      - Makefile
 permissions:
-  contents: write
-
+  contents: read
 jobs:
   docs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
+      - uses: actions/checkout@v6
       - run: sudo apt-get update && sudo apt-get install -y pandoc
-
       - name: Setup Neovim
         uses: rhysd/action-setup-vim@v1
         with:
           neovim: true
           version: stable
-
       - name: Install Lux
         uses: lumen-oss/gh-actions-lux@v1
         with:
           version: 0.40.8
-
       - name: Fetch dependencies
         run: lx sync
-
-      - run: make documentation
-      - run: make docgen
-
-      - uses: stefanzweifel/git-auto-commit-action@v5
-        with:
-          commit_message: "docs: update vimdoc"
-          file_pattern: doc/*.txt doc/tags
+      - name: Generate documentation
+        run: make documentation
+      - name: Check generated documentation
+        run: |
+          git add -A doc
+          git diff --cached --exit-code --ignore-matching-lines='Last change:' -- doc
