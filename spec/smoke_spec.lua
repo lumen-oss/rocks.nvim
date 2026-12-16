@@ -1,0 +1,7 @@
+describe("smoke", function()
+  it("can load dependencies", function()
+    assert.is_truthy(vim)
+    assert.is_truthy(require("pathlib"))
+    assert.is_truthy(require("mega.cmdparse"))
+  end)
+end)
